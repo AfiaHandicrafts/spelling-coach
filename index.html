@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Active Recall Spelling Coach</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --accent:#38bdf8; --good:#22c55e; --bad:#ef4444; --warn:#f59e0b; --text:#f8fafc; --muted:#94a3b8; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); display:flex; align-items:center; justify-content:center; padding:16px; }
+    .app { width:100%; max-width:560px; background:var(--card); border-radius:16px; padding:24px; box-shadow:0 10px 30px rgba(0,0,0,0.45); }
+    .top-bar { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; margin-bottom:14px; }
+    .badge { background:#334155; padding:6px 12px; border-radius:99px; font-size:0.82rem; color:var(--accent); font-weight:600; }
+    .controls { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+    select, .btn-sm { background:#334155; color:var(--text); border:none; border-radius:8px; padding:8px 12px; font-size:0.85rem; font-weight:600; cursor:pointer; }
+    .btn-sm.active { background:var(--warn); color:#0f172a; }
+    h1 { font-size:1.25rem; margin:0 0 10px; }
+    .meaning { color:var(--text); font-size:1.05rem; line-height:1.5; margin-bottom:6px; min-height:48px; }
+    .phonetic { color:var(--muted); font-size:0.9rem; margin-bottom:14px; }
+    .btn-row { display:flex; gap:10px; margin-bottom:14px; }
+    button.main-btn { border:none; border-radius:10px; padding:12px 16px; font-size:1rem; font-weight:600; cursor:pointer; }
+    .btn-speak { background:#334155; color:var(--text); flex:1; }
+    .btn-primary { background:var(--accent); color:#0f172a; width:100%; }
+    input[type="text"], textarea { width:100%; padding:13px; font-size:1.15rem; border-radius:10px; border:2px solid #334155; background:#0f172a; color:var(--text); margin-bottom:12px; outline:none; letter-spacing:1px; }
+    .feedback { margin-top:14px; padding:14px; border-radius:10px; display:none; line-height:1.5; font-size:0.95rem; }
+    .feedback.ok { display:block; background:rgba(34,197,94,0.15); border:1px solid var(--good); }
+    .feedback.err { display:block; background:rgba(239,68,68,0.15); border:1px solid var(--bad); }
+    .diff-box { font-family:monospace; font-size:1.25rem; margin:8px 0; letter-spacing:2px; }
+    .char-ok { color:var(--good); font-weight:bold; }
+    .char-bad { color:var(--bad); text-decoration:underline; font-weight:bold; }
+    .importer { display:none; margin-top:14px; padding-top:14px; border-top:1px solid #334155; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar">
+      <span class="badge" id="deckSize">Dictionary: Loading...</span>
+      <span class="badge" id="missedCount">Missed: 0</span>
+      <span class="badge" id="streak">Streak: 0 🔥</span>
+    </div>
+    <div class="controls">
+      <select id="levelSelect" onchange="changeLevel()">
+        <option value="all">📚 Full 10k Dictionary</option>
+        <option value="class12" selected>🎓 Class 12 & Exam (8+ letters)</option>
+        <option value="medium">⚡ Medium (5–7 letters)</option>
+        <option value="custom">⭐ My Custom Words</option>
+      </select>
+      <button class="btn-sm" id="missedBtn" onclick="toggleMissedMode()">🎯 Missed</button>
+      <button class="btn-sm" onclick="toggleImporter()">➕ Add</button>
+      <button class="btn-sm" onclick="nextWord()">⏭️ Skip</button>
+    </div>
+    <h1>Active Recall Spelling Coach</h1>
+    <p class="meaning" id="meaning">Loading dictionary word...</p>
+    <p class="phonetic" id="phonetic"></p>
+    <div class="btn-row">
+      <button class="main-btn btn-speak" onclick="speakWord(0.95)">🔊 Hear Word</button>
+      <button class="main-btn btn-speak" onclick="speakWord(0.55)">🐢 Slow Audio</button>
+    </div>
+    <input type="text" id="guess" placeholder="Type spelling here..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+    <button class="main-btn btn-primary" id="actionBtn" onclick="checkSpelling()">Check Spelling</button>
+    <div class="feedback" id="feedback"></div>
+    <div class="importer" id="importer">
+      <textarea id="customInput" placeholder="Paste words separated by commas or new lines..."></textarea>
+      <button class="main-btn btn-primary" onclick="importWords()">Save Custom Words</button>
+    </div>
+  </div>
+  <script>
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+    const fallbackWords = ["accommodate","consciousness","perseverance","maintenance","enthusiasm","guarantee","embarrass","separate","environment","definitely","occurrence","bureaucracy","millennium","questionnaire","conscientious","privilege","pronunciation","recommendation","unnecessary","exaggerate","entrepreneur","miscellaneous","liaison","fluorescent","camouflage","surveillance","fahrenheit","idiosyncrasy","maneuver","phenomenon","pneumonia","psychology","supersede","threshold","acquaintance","auxiliary","catastrophe","cemetery","consensus","discipline","existence","handkerchief","hierarchy","hypocrisy"];
+    let allDictionary = [...fallbackWords], filteredDeck = [], missedMode = false, currentWord = "", streak = 0, solved = false;
+    let customWords = JSON.parse(localStorage.getItem("custom_words_v2") || "[]");
+    let missedSet = new Set(JSON.parse(localStorage.getItem("missed_words_v2") || "[]"));
+    const input = document.getElementById("guess"), feedback = document.getElementById("feedback"), actionBtn = document.getElementById("actionBtn");
+
+    async function loadFullDictionary() {
+      try {
+        const res = await fetch("https://githubusercontent.com");
+        if (res.ok) {
+          const parsed = (await res.text()).split("\n").map(w => w.trim().toLowerCase()).filter(w => w.length >= 5);
+          allDictionary = Array.from(new Set([...fallbackWords, ...parsed]));
+        }
+      } catch {}
+      changeLevel();
+    }
+
+    function changeLevel() {
+      missedMode = false;
+      document.getElementById("missedBtn").classList.remove("active");
+      const level = document.getElementById("levelSelect").value;
+      if (level === "class12") filteredDeck = allDictionary.filter(w => w.length >= 8);
+      else if (level === "medium") filteredDeck = allDictionary.filter(w => w.length >= 5 && w.length <= 7);
+      else if (level === "custom") filteredDeck = customWords.length ? [...customWords] : [...fallbackWords];
+      else filteredDeck = [...allDictionary];
+      updateBadges(); nextWord();
+    }
+
+    function updateBadges() {
+      document.getElementById("deckSize").textContent = `Pool: ${filteredDeck.length} words`;
+      document.getElementById("missedCount").textContent = `Missed: ${missedSet.size}`;
+      document.getElementById("streak").textContent = `Streak: ${streak} 🔥`;
+    }
+
+    async function fetchDefinition(word) {
+      document.getElementById("meaning").textContent = "Fetching dictionary clue...";
+      document.getElementById("phonetic").textContent = `Length: ${word.length} letters`;
+      try {
+        const res = await fetch(`https://dictionaryapi.dev{word}`);
+        if (!res.ok) throw new Error();
+        const entry = (await res.json())[0];
+        const def = entry.meanings[0]?.definitions[0]?.definition || "Listen to the audio and spell the word.";
+        const phon = entry.phonetic || entry.phonetics?.find(p => p.text)?.text || "";
+        document.getElementById("meaning").textContent = def.replace(new RegExp(word, "gi"), "_____");
+        document.getElementById("phonetic").textContent = phon ? `Pronunciation: ${phon} • ${word.length} letters` : `Length: ${word.length} letters`;
+      } catch {
+        document.getElementById("meaning").textContent = `Tap "Hear Word" above and spell this ${word.length}-letter word.`;
+      }
+    }
+
+    function nextWord() {
+      solved = false; feedback.className = "feedback"; feedback.innerHTML = "";
+      actionBtn.textContent = "Check Spelling"; input.value = ""; input.disabled = false;
+      let pool = missedMode && missedSet.size > 0 ? Array.from(missedSet) : filteredDeck;
+      if (!pool.length) pool = fallbackWords;
+      currentWord = pool[Math.floor(Math.random() * pool.length)];
+      fetchDefinition(currentWord); input.focus();
+    }
+
+    function toggleMissedMode() {
+      if (!missedMode && missedSet.size === 0) return alert("No missed words yet!");
+      missedMode = !missedMode; document.getElementById("missedBtn").classList.toggle("active", missedMode); nextWord();
+    }
+
+    function toggleImporter() {
+      const box = document.getElementById("importer");
+      box.style.display = box.style.display === "block" ? "none" : "block";
+    }
+
+    function importWords() {
+      const list = document.getElementById("customInput").value.split(/[\n,]+/).map(s => s.trim().toLowerCase()).filter(s => s.length > 1);
+      if (!list.length) return;
+      customWords = Array.from(new Set([...customWords, ...list]));
+      localStorage.setItem("custom_words_v2", JSON.stringify(customWords));
+      document.getElementById("customInput").value = ""; toggleImporter();
+      document.getElementById("levelSelect").value = "custom"; changeLevel();
+    }
+
+    function speakWord(rate = 0.95) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(currentWord); u.rate = rate; window.speechSynthesis.speak(u);
+    }
+
+    function buildDiff(g, t) {
+      let html = "";
+      for (let i = 0; i < Math.max(g.length, t.length); i++) {
+        html += (g[i] || "_") === (t[i] || "") ? `<span class="char-ok">${g[i] || "_"}</span>` : `<span class="char-bad">${g[i] || "_"}</span>`;
+      }
+      return html;
+    }
+
+    function generateTrick(w) {
+      const d = w.match(/(.)\1/g);
+      return `${d ? `Double letters: <b>${d.join(", ")}</b>. ` : ""}Chunks: <b>${w.match(/.{1,3}/g).join(" · ")}</b>`;
+    }
+
+    function checkSpelling() {
+      if (solved) return nextWord();
+      const guess = input.value.trim().toLowerCase();
+      if (!guess) return;
+      if (guess === currentWord) {
+        streak++; solved = true; missedSet.delete(currentWord);
+        localStorage.setItem("missed_words_v2", JSON.stringify(Array.from(missedSet)));
+        input.disabled = true; updateBadges();
+        feedback.className = "feedback ok";
+        feedback.innerHTML = `<strong>Nailed it!</strong> "${currentWord}" is 100% right.<br><small>💡 ${generateTrick(currentWord)}</small>`;
+        actionBtn.textContent = "Next Word →";
+      } else {
+        streak = 0; missedSet.add(currentWord);
+        localStorage.setItem("missed_words_v2", JSON.stringify(Array.from(missedSet)));
+        updateBadges(); feedback.className = "feedback err";
+        feedback.innerHTML = `<strong>Close! Check the red letters:</strong><div class="diff-box">${buildDiff(guess, currentWord)}</div><div>${generateTrick(currentWord)}</div>`;
+        input.focus();
+      }
+    }
+
+    input.addEventListener("keydown", e => { if (e.key === "Enter") checkSpelling(); });
+    loadFullDictionary();
+  </script>
+</body>
+</html>
