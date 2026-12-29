@@ -1,192 +1,351 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Active Recall Spelling Coach</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
-  <style>
-    :root { --bg:#0f172a; --card:#1e293b; --accent:#38bdf8; --good:#22c55e; --bad:#ef4444; --warn:#f59e0b; --text:#f8fafc; --muted:#94a3b8; }
-    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
-    body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); display:flex; align-items:center; justify-content:center; padding:16px; }
-    .app { width:100%; max-width:560px; background:var(--card); border-radius:16px; padding:24px; box-shadow:0 10px 30px rgba(0,0,0,0.45); }
-    .top-bar { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; margin-bottom:14px; }
-    .badge { background:#334155; padding:6px 12px; border-radius:99px; font-size:0.82rem; color:var(--accent); font-weight:600; }
-    .controls { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
-    select, .btn-sm { background:#334155; color:var(--text); border:none; border-radius:8px; padding:8px 12px; font-size:0.85rem; font-weight:600; cursor:pointer; }
-    .btn-sm.active { background:var(--warn); color:#0f172a; }
-    h1 { font-size:1.25rem; margin:0 0 10px; }
-    .meaning { color:var(--text); font-size:1.05rem; line-height:1.5; margin-bottom:6px; min-height:48px; }
-    .phonetic { color:var(--muted); font-size:0.9rem; margin-bottom:14px; }
-    .btn-row { display:flex; gap:10px; margin-bottom:14px; }
-    button.main-btn { border:none; border-radius:10px; padding:12px 16px; font-size:1rem; font-weight:600; cursor:pointer; }
-    .btn-speak { background:#334155; color:var(--text); flex:1; }
-    .btn-primary { background:var(--accent); color:#0f172a; width:100%; }
-    input[type="text"], textarea { width:100%; padding:13px; font-size:1.15rem; border-radius:10px; border:2px solid #334155; background:#0f172a; color:var(--text); margin-bottom:12px; outline:none; letter-spacing:1px; }
-    .feedback { margin-top:14px; padding:14px; border-radius:10px; display:none; line-height:1.5; font-size:0.95rem; }
-    .feedback.ok { display:block; background:rgba(34,197,94,0.15); border:1px solid var(--good); }
-    .feedback.err { display:block; background:rgba(239,68,68,0.15); border:1px solid var(--bad); }
-    .diff-box { font-family:monospace; font-size:1.25rem; margin:8px 0; letter-spacing:2px; }
-    .char-ok { color:var(--good); font-weight:bold; }
-    .char-bad { color:var(--bad); text-decoration:underline; font-weight:bold; }
-    .importer { display:none; margin-top:14px; padding-top:14px; border-top:1px solid #334155; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10312b">
+<title>Active Recall Spelling Coach</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1d2321;--mute:#66706c;--line:#ddd8cc;--acc:#1f6f5c;--good:#17763a;--goodbg:#dff3e4;--bad:#b3261e;--badbg:#fbe3e1}
+@media(prefers-color-scheme:dark){:root{--bg:#101614;--card:#19211f;--ink:#e8ede9;--mute:#96a39d;--line:#2d3936;--acc:#4fbf9f;--good:#7ddb98;--goodbg:#173522;--bad:#ff9b92;--badbg:#3d1d1b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:560px;margin:auto;padding:12px}
+h1{font-size:1.15rem;margin:4px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1}
+button,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:6px}
+.stats b{display:block;font-size:1.3rem}
+.stats span,.mute{color:var(--mute);font-size:.85rem}
+#answer{width:100%;font-size:1.6rem;text-align:center;letter-spacing:.06em;padding:10px;margin:8px 0;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+#keys{margin-bottom:8px;touch-action:manipulation}
+#keys div{display:flex;gap:4px;margin-bottom:4px;justify-content:center}
+#keys button{flex:1;padding:0;min-width:0;min-height:46px;font-size:1.15rem}
+.letters{font:600 1.7rem/1.9 ui-monospace,monospace;word-break:break-all}
+.letters i{font-style:normal;padding:2px 3px;border-radius:4px;margin:1px;display:inline-block}
+.ok{color:var(--good);background:var(--goodbg)}
+.no{color:var(--bad);background:var(--badbg)}
+.extra{text-decoration:line-through}
+.miss{text-decoration:underline}
+textarea{width:100%;min-height:110px;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.hide{display:none!important}
+summary{cursor:pointer;font-weight:600}
+</style>
 </head>
 <body>
-  <div class="app">
-    <div class="top-bar">
-      <span class="badge" id="deckSize">Dictionary: Loading...</span>
-      <span class="badge" id="missedCount">Missed: 0</span>
-      <span class="badge" id="streak">Streak: 0 🔥</span>
-    </div>
-    <div class="controls">
-      <select id="levelSelect" onchange="changeLevel()">
-        <option value="all">📚 Full 10k Dictionary</option>
-        <option value="class12" selected>🎓 Class 12 & Exam (8+ letters)</option>
-        <option value="medium">⚡ Medium (5–7 letters)</option>
-        <option value="custom">⭐ My Custom Words</option>
-      </select>
-      <button class="btn-sm" id="missedBtn" onclick="toggleMissedMode()">🎯 Missed</button>
-      <button class="btn-sm" onclick="toggleImporter()">➕ Add</button>
-      <button class="btn-sm" onclick="nextWord()">⏭️ Skip</button>
-    </div>
-    <h1>Active Recall Spelling Coach</h1>
-    <p class="meaning" id="meaning">Loading dictionary word...</p>
-    <p class="phonetic" id="phonetic"></p>
-    <div class="btn-row">
-      <button class="main-btn btn-speak" onclick="speakWord(0.95)">🔊 Hear Word</button>
-      <button class="main-btn btn-speak" onclick="speakWord(0.55)">🐢 Slow Audio</button>
-    </div>
-    <input type="text" id="guess" placeholder="Type spelling here..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
-    <button class="main-btn btn-primary" id="actionBtn" onclick="checkSpelling()">Check Spelling</button>
-    <div class="feedback" id="feedback"></div>
-    <div class="importer" id="importer">
-      <textarea id="customInput" placeholder="Paste words separated by commas or new lines..."></textarea>
-      <button class="main-btn btn-primary" onclick="importWords()">Save Custom Words</button>
-    </div>
-  </div>
-  <script>
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
-    const fallbackWords = ["accommodate","consciousness","perseverance","maintenance","enthusiasm","guarantee","embarrass","separate","environment","definitely","occurrence","bureaucracy","millennium","questionnaire","conscientious","privilege","pronunciation","recommendation","unnecessary","exaggerate","entrepreneur","miscellaneous","liaison","fluorescent","camouflage","surveillance","fahrenheit","idiosyncrasy","maneuver","phenomenon","pneumonia","psychology","supersede","threshold","acquaintance","auxiliary","catastrophe","cemetery","consensus","discipline","existence","handkerchief","hierarchy","hypocrisy"];
-    let allDictionary = [...fallbackWords], filteredDeck = [], missedMode = false, currentWord = "", streak = 0, solved = false;
-    let customWords = JSON.parse(localStorage.getItem("custom_words_v2") || "[]");
-    let missedSet = new Set(JSON.parse(localStorage.getItem("missed_words_v2") || "[]"));
-    const input = document.getElementById("guess"), feedback = document.getElementById("feedback"), actionBtn = document.getElementById("actionBtn");
+<main>
+<h1>Active Recall Spelling Coach</h1>
+<section class="card stats">
+<div><b id="sStreak">0</b><span>streak</span></div>
+<div><b id="sBest">0</b><span>best</span></div>
+<div><b id="sAcc">–</b><span>accuracy</span></div>
+<div><b id="sMissed">0</b><span>to review</span></div>
+</section>
+<section class="card row">
+<select id="mode" aria-label="Word set">
+<option value="medium">Medium (5–7 letters)</option>
+<option value="advanced">Advanced (8+ letters)</option>
+<option value="full">Full list</option>
+<option value="custom">My custom words</option>
+<option value="review">Review missed</option>
+</select>
+<select id="style" aria-label="Answer style">
+<option value="type">Type it</option>
+<option value="paper">Write on paper</option>
+</select>
+</section>
+<section class="card">
+<div class="row"><button id="say" class="primary">🔊 Say word</button><button id="slow">🐢 Slow</button></div>
+<p class="mute" id="status">Loading words…</p>
+<p id="clue"></p>
+<div id="typeBox">
+<input id="answer" type="text" name="recall-answer" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-gramm="false" aria-label="Type the spelling" placeholder="spell it from memory">
+<div id="keys"></div>
+<div class="row"><button id="check" class="primary">Check</button><button id="hint">Hint</button><button id="skip">Skip</button></div>
+</div>
+<div id="paperBox" class="hide">
+<p class="mute">Listen, write the word by hand on paper, then reveal and compare letter by letter.</p>
+<div class="row"><button id="reveal" class="primary">Reveal</button><button id="skip2">Skip</button></div>
+<div id="judge" class="row hide"><button id="right">✅ I wrote it correctly</button><button id="wrong">❌ I got it wrong</button></div>
+</div>
+<div id="result" aria-live="polite"></div>
+<div id="after" class="row hide"><button id="retry">Write it again from memory</button><button id="next" class="primary">Next word</button></div>
+</section>
+<details class="card"><summary>My custom words</summary>
+<p class="mute">Paste words separated by spaces, commas or new lines.</p>
+<textarea id="custom" autocomplete="off" spellcheck="false"></textarea>
+<button id="saveCustom">Save and practise these</button>
+</details>
+<details class="card"><summary>Settings and backup</summary>
+<p><label><input type="checkbox" id="ownKeys"> Use the built-in keyboard (no phone suggestions)</label></p>
+<p><label><input type="checkbox" id="autoSay"> Say each new word automatically</label></p>
+<p class="mute">Backup: Export fills the box; copy it somewhere safe. To restore, paste it and press Import.</p>
+<textarea id="backup" spellcheck="false"></textarea>
+<div class="row"><button id="exp">Export</button><button id="imp">Import</button></div>
+</details>
+</main>
+<script>
+'use strict';
+const FALLBACK=('accommodate consciousness perseverance maintenance enthusiasm guarantee bureaucracy necessary occurrence separate definitely embarrass rhythm conscience privilege recommend questionnaire millennium liaison mischievous exaggerate parliament pronunciation hierarchy supersede committee beginning receive achieve believe weird their February Wednesday library government environment immediately independent possession successful tomorrow address foreign height neighbour schedule vacuum calendar').toLowerCase().split(' ');
+const TIPS={accommodate:'Two c, two m: room for both.',necessary:'One collar (c), two sleeves (ss).',separate:'There is "a rat" in sep-a-rat-e.',definitely:'It contains "finite".',embarrass:'Two r, two s.',rhythm:'Rhythm Helps Your Two Hips Move.',bureaucracy:'bureau (b-u-r-e-a-u) + cracy.',maintenance:'main + ten + ance (not "maintain").',consciousness:'con + scious + ness.',perseverance:'per + sever + ance.',enthusiasm:'en + thus + i + asm.',guarantee:'gua- like "guard", ends -tee.',liaison:'Two i around the a: li-ai-son.',occurrence:'Double c, double r, -ence.',millennium:'Double l, double n.',privilege:'No d: privi + lege.',conscience:'con + science.',supersede:'The -sede one, not -cede.',questionnaire:'Double n, ends -aire.'};
+const CLUES={accommodate:'to provide room or space for someone',consciousness:'the state of being awake and aware',perseverance:'continuing to try despite difficulty',maintenance:'the work of keeping something in good condition',enthusiasm:'strong excitement and interest',guarantee:'a formal promise or assurance',bureaucracy:'government by many officials and complex rules',their:'belonging to them',weird:'very strange'};
 
-    async function loadFullDictionary() {
-      try {
-        const res = await fetch("https://githubusercontent.com");
-        if (res.ok) {
-          const parsed = (await res.text()).split("\n").map(w => w.trim().toLowerCase()).filter(w => w.length >= 5);
-          allDictionary = Array.from(new Set([...fallbackWords, ...parsed]));
-        }
-      } catch {}
-      changeLevel();
+/* storage */
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem('coach.'+k));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem('coach.'+k,JSON.stringify(v))}catch(e){}};
+let stats=load('stats',{streak:0,best:0,right:0,total:0});
+let missed=load('missed',{});
+let custom=load('custom',[]);
+let defs=load('defs',{});
+const touch=matchMedia('(pointer:coarse)').matches;
+let prefs=load('prefs',{mode:'medium',style:'type',ownKeys:touch,autoSay:true});
+
+const $=id=>document.getElementById(id);
+let words=[],alt={},word='',answered=false,retrying=false,token=0,hints=0,last='';
+
+/* words: bundled file, then public list, then built-in array */
+function parse(text){
+  const out=[];
+  for(const line of text.split(/\r?\n/)){
+    const [w,...v]=line.trim().toLowerCase().split('|');
+    if(/^[a-z]{3,}$/.test(w)){out.push(w);if(v.length)alt[w]=v}
+  }
+  return out;
+}
+async function loadWords(){
+  const sources=['words.txt','https://raw.githubusercontent.com/first20hours/google-10000-english/master/google-10000-english-usa-no-swears.txt'];
+  for(const url of sources){
+    try{
+      const r=await fetch(url);
+      if(!r.ok)continue;
+      const list=parse(await r.text());
+      if(list.length>500)return {list,note:list.length.toLocaleString()+' words ready'};
+    }catch(e){}
+  }
+  return {list:FALLBACK,note:'Offline: using the built-in tricky words'};
+}
+function pool(){
+  if(prefs.mode==='advanced')return words.filter(w=>w.length>=8);
+  if(prefs.mode==='medium')return words.filter(w=>w.length>=5&&w.length<=7);
+  if(prefs.mode==='custom')return custom;
+  if(prefs.mode==='review')return Object.keys(missed);
+  return words;
+}
+
+/* speech: native plugin inside the APK, Web Speech API in browsers */
+function speak(rate){
+  if(!word)return;
+  const cap=window.Capacitor;
+  if(cap&&cap.isNativePlatform&&cap.isNativePlatform()&&cap.Plugins.TextToSpeech){
+    cap.Plugins.TextToSpeech.speak({text:word,lang:'en-US',rate}).catch(()=>status('No voice found. In Android settings, install an English text-to-speech voice.'));
+  }else if('speechSynthesis' in window){
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(word);
+    u.lang='en-US';u.rate=rate;speechSynthesis.speak(u);
+  }else status('This browser has no speech support.');
+}
+const status=t=>$('status').textContent=t;
+
+/* dictionary clue */
+function mask(text,w){
+  const stems=[w,...(alt[w]||[])].map(x=>x.slice(0,Math.max(3,x.length>5?x.length-3:x.length-1)));
+  return text.replace(/[A-Za-z]+/g,t=>stems.some(s=>t.toLowerCase().startsWith(s))?'_____':t);
+}
+function showClue(d){
+  $('clue').textContent='';
+  const add=(t,c)=>{const e=document.createElement('div');e.textContent=t;if(c)e.className=c;$('clue').append(e)};
+  if(d){add((d.pos?'('+d.pos+') ':'')+mask(d.def,word));if(d.ph)add(d.ph,'mute')}
+  else if(CLUES[word])add(CLUES[word]);
+  else add('No definition available (offline or not in the dictionary). Use the audio.','mute');
+}
+async function fetchClue(w,id){
+  if(defs[w])return showClue(defs[w]);
+  $('clue').textContent='Looking up a clue…';
+  let d=null;
+  try{
+    const c=new AbortController();const t=setTimeout(()=>c.abort(),6000);
+    const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w),{signal:c.signal});
+    clearTimeout(t);
+    if(r.ok){
+      const e=(await r.json())[0];const m=e.meanings[0];
+      d={def:m.definitions[0].definition,pos:m.partOfSpeech,ph:e.phonetic||(e.phonetics.find(p=>p.text)||{}).text||''};
+      defs[w]=d;const keys=Object.keys(defs);if(keys.length>600)delete defs[keys[0]];save('defs',defs);
     }
+  }catch(e){}
+  if(id===token)showClue(d);
+}
 
-    function changeLevel() {
-      missedMode = false;
-      document.getElementById("missedBtn").classList.remove("active");
-      const level = document.getElementById("levelSelect").value;
-      if (level === "class12") filteredDeck = allDictionary.filter(w => w.length >= 8);
-      else if (level === "medium") filteredDeck = allDictionary.filter(w => w.length >= 5 && w.length <= 7);
-      else if (level === "custom") filteredDeck = customWords.length ? [...customWords] : [...fallbackWords];
-      else filteredDeck = [...allDictionary];
-      updateBadges(); nextWord();
-    }
+/* round */
+function next(){
+  const p=pool();
+  answered=false;retrying=false;hints=0;token++;
+  $('result').textContent='';$('after').classList.add('hide');$('judge').classList.add('hide');$('reveal').disabled=false;$('answer').value='';
+  if(!p.length){
+    word='';$('clue').textContent=prefs.mode==='review'?'Nothing to review. Missed words will appear here.':'Add some words under "My custom words".';
+    return;
+  }
+  do{word=p[Math.floor(Math.random()*p.length)]}while(word===last&&p.length>1);
+  last=word;
+  fetchClue(word,token);
+  if(prefs.autoSay)speak(0.9);
+  if(prefs.style==='type'&&!prefs.ownKeys)$('answer').focus();
+}
 
-    function updateBadges() {
-      document.getElementById("deckSize").textContent = `Pool: ${filteredDeck.length} words`;
-      document.getElementById("missedCount").textContent = `Missed: ${missedSet.size}`;
-      document.getElementById("streak").textContent = `Streak: ${streak} 🔥`;
-    }
+/* diff: longest common subsequence */
+function diff(a,b){
+  const L=Array.from({length:a.length+1},()=>Array(b.length+1).fill(0));
+  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)
+    L[i][j]=a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const A=Array(a.length).fill(false),B=Array(b.length).fill(false);
+  for(let i=0,j=0;i<a.length&&j<b.length;){
+    if(a[i]===b[j]){A[i++]=true;B[j++]=true}
+    else if(L[i+1][j]>=L[i][j+1])i++;else j++;
+  }
+  return [A,B];
+}
+function paint(label,str,flags,badClass){
+  const box=document.createElement('div');
+  const t=document.createElement('div');t.className='mute';t.textContent=label;
+  const l=document.createElement('div');l.className='letters';
+  [...str].forEach((c,i)=>{const e=document.createElement('i');e.textContent=c;e.className=flags[i]?'ok':'no '+badClass;l.append(e)});
+  box.append(t,l);return box;
+}
+function syllables(w){
+  const v=c=>'aeiouy'.includes(c);
+  const units=w.match(/tch|ch|sh|th|ph|wh|ck|qu|gu(?=[aei])|./g);
+  const isV=u=>u.length===1&&v(u);
+  const cuts=[];let i=0;
+  while(i<units.length&&!isV(units[i]))i++;
+  while(i<units.length){
+    while(i<units.length&&isV(units[i]))i++;
+    let j=i;while(j<units.length&&!isV(units[j]))j++;
+    if(j>=units.length)break;
+    const n=j-i;
+    if(n===1)cuts.push(i);else if(n>1)cuts.push(i+1);
+    i=j;
+  }
+  let out='';units.forEach((u,k)=>out+=(cuts.includes(k)?' · ':'')+u);
+  return out.replace(/ · ([^aeiouyl ]*)e$/,'$1e');
+}
+function tips(w){
+  const t=[];
+  if(TIPS[w])t.push(TIPS[w]);
+  const d=w.match(/(.)\1/g);
+  if(d)t.push('Double letters: '+d.join(', '));
+  if(/cei/.test(w))t.push('After c it is "ei".');else if(/ie|ei/.test(w))t.push('Watch the order of i and e.');
+  if(/^(kn|wr|gn|ps)|mb$|stle$|gh/.test(w))t.push('Has a silent letter.');
+  const s=w.match(/(ance|ence|able|ible|tion|sion|ary|ery|ant|ent)$/);
+  if(s)t.push('Ending: -'+s[1]);
+  return t;
+}
+function record(ok){
+  stats.total++;
+  if(ok){stats.right++;stats.streak++;stats.best=Math.max(stats.best,stats.streak)}else stats.streak=0;
+  if(!ok)missed[word]={need:3};
+  else if(missed[word]&&!hints){if(--missed[word].need<=0)delete missed[word]}
+  save('stats',stats);save('missed',missed);render();
+}
+function finish(ok,attempt){
+  answered=true;
+  if(!retrying)record(ok&&!hints);
+  const r=$('result');r.textContent='';
+  const h=document.createElement('h3');
+  h.textContent=ok?(hints?'Correct, with a hint':'Correct!'):'Not yet';
+  h.style.color=ok?'var(--good)':'var(--bad)';r.append(h);
+  const variants=[word,...(alt[word]||[])];
+  const target=variants.includes(attempt)?attempt:word;
+  if(!ok&&attempt!=null){
+    const [A,B]=diff(attempt,target);
+    r.append(paint('You wrote (struck through = wrong or extra)',attempt,A,'extra'),paint('Correct (underlined = what you missed)',target,B,'miss'));
+  }else{
+    const w=document.createElement('div');w.className='letters';w.textContent=target;r.append(w);
+  }
+  const info=['Chunks (approximate): '+syllables(target),...tips(target)];
+  if(variants.length>1)info.push('Both spellings are accepted: '+variants.join(' / '));
+  for(const t of info){const p=document.createElement('div');p.textContent=t;r.append(p)}
+  $('after').classList.remove('hide');
+}
+function check(){
+  if(!word)return;
+  if(answered)return next();
+  const a=$('answer').value.trim().toLowerCase();
+  if(!a)return;
+  finish([word,...(alt[word]||[])].includes(a),a);
+}
 
-    async function fetchDefinition(word) {
-      document.getElementById("meaning").textContent = "Fetching dictionary clue...";
-      document.getElementById("phonetic").textContent = `Length: ${word.length} letters`;
-      try {
-        const res = await fetch(`https://dictionaryapi.dev{word}`);
-        if (!res.ok) throw new Error();
-        const entry = (await res.json())[0];
-        const def = entry.meanings[0]?.definitions[0]?.definition || "Listen to the audio and spell the word.";
-        const phon = entry.phonetic || entry.phonetics?.find(p => p.text)?.text || "";
-        document.getElementById("meaning").textContent = def.replace(new RegExp(word, "gi"), "_____");
-        document.getElementById("phonetic").textContent = phon ? `Pronunciation: ${phon} • ${word.length} letters` : `Length: ${word.length} letters`;
-      } catch {
-        document.getElementById("meaning").textContent = `Tap "Hear Word" above and spell this ${word.length}-letter word.`;
-      }
-    }
+/* built-in keyboard */
+['qwertyuiop','asdfghjkl',"zxcvbnm'-⌫"].forEach(row=>{
+  const d=document.createElement('div');
+  for(const k of row){
+    const b=document.createElement('button');b.type='button';b.textContent=k;
+    b.onclick=()=>{if(answered)return;const i=$('answer');i.value=k==='⌫'?i.value.slice(0,-1):i.value+k};
+    d.append(b);
+  }
+  $('keys').append(d);
+});
 
-    function nextWord() {
-      solved = false; feedback.className = "feedback"; feedback.innerHTML = "";
-      actionBtn.textContent = "Check Spelling"; input.value = ""; input.disabled = false;
-      let pool = missedMode && missedSet.size > 0 ? Array.from(missedSet) : filteredDeck;
-      if (!pool.length) pool = fallbackWords;
-      currentWord = pool[Math.floor(Math.random() * pool.length)];
-      fetchDefinition(currentWord); input.focus();
-    }
+function render(){
+  $('sStreak').textContent=stats.streak;$('sBest').textContent=stats.best;
+  $('sAcc').textContent=stats.total?Math.round(100*stats.right/stats.total)+'%':'–';
+  $('sMissed').textContent=Object.keys(missed).length;
+  $('mode').value=prefs.mode;$('style').value=prefs.style;
+  $('ownKeys').checked=prefs.ownKeys;$('autoSay').checked=prefs.autoSay;
+  $('keys').classList.toggle('hide',!prefs.ownKeys);
+  $('answer').readOnly=prefs.ownKeys&&touch;
+  $('answer').inputMode=prefs.ownKeys?'none':'text';
+  $('typeBox').classList.toggle('hide',prefs.style!=='type');
+  $('paperBox').classList.toggle('hide',prefs.style!=='paper');
+}
+function setPref(k,v,restart){prefs[k]=v;save('prefs',prefs);render();if(restart)next()}
 
-    function toggleMissedMode() {
-      if (!missedMode && missedSet.size === 0) return alert("No missed words yet!");
-      missedMode = !missedMode; document.getElementById("missedBtn").classList.toggle("active", missedMode); nextWord();
-    }
+$('mode').onchange=e=>setPref('mode',e.target.value,true);
+$('style').onchange=e=>setPref('style',e.target.value,true);
+$('ownKeys').onchange=e=>setPref('ownKeys',e.target.checked);
+$('autoSay').onchange=e=>setPref('autoSay',e.target.checked);
+$('say').onclick=()=>speak(0.9);
+$('slow').onclick=()=>speak(0.45);
+$('check').onclick=check;
+$('answer').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();check()}});
+for(const ev of ['paste','drop'])$('answer').addEventListener(ev,e=>e.preventDefault());
+$('hint').onclick=()=>{if(!word||answered)return;hints=Math.min(hints+1,word.length-1);status('Starts with "'+word.slice(0,hints)+'" · '+word.length+' letters')};
+$('skip').onclick=$('skip2').onclick=next;
+$('next').onclick=()=>{status('');next()};
+$('retry').onclick=()=>{answered=false;retrying=true;$('result').textContent='';$('after').classList.add('hide');$('judge').classList.add('hide');$('reveal').disabled=false;$('answer').value='';speak(0.45);if(!prefs.ownKeys)$('answer').focus()};
+$('reveal').onclick=()=>{
+  if(!word)return;
+  $('reveal').disabled=true;$('judge').classList.remove('hide');
+  const d=document.createElement('div');d.className='letters';d.textContent=[word,...(alt[word]||[])].join(' / ');
+  $('result').textContent='';$('result').append(d);
+};
+$('right').onclick=()=>{$('judge').classList.add('hide');finish(true,null)};
+$('wrong').onclick=()=>{$('judge').classList.add('hide');finish(false,null)};
+const clean=t=>[...new Set((t.toLowerCase().match(/[a-z]+(?:['-][a-z]+)*/g)||[]).filter(w=>w.length>1))];
+$('saveCustom').onclick=()=>{
+  custom=clean($('custom').value);save('custom',custom);$('custom').value=custom.join('\n');
+  status(custom.length+' custom words saved');setPref('mode','custom',true);
+};
+$('exp').onclick=()=>{$('backup').value=JSON.stringify({stats,missed,custom});$('backup').select()};
+$('imp').onclick=()=>{
+  try{
+    const b=JSON.parse($('backup').value);
+    const s={streak:0,best:0,right:0,total:0};
+    for(const k in s)s[k]=Number(b.stats[k])||0;
+    const m={};for(const w of Object.keys(b.missed))if(clean(w)[0]===w)m[w]={need:Number(b.missed[w].need)||3};
+    stats=s;missed=m;custom=clean(b.custom.join(' '));
+    save('stats',stats);save('missed',missed);save('custom',custom);$('custom').value=custom.join('\n');render();status('Backup restored');next();
+  }catch(e){status('That backup text is not valid.')}
+};
 
-    function toggleImporter() {
-      const box = document.getElementById("importer");
-      box.style.display = box.style.display === "block" ? "none" : "block";
-    }
-
-    function importWords() {
-      const list = document.getElementById("customInput").value.split(/[\n,]+/).map(s => s.trim().toLowerCase()).filter(s => s.length > 1);
-      if (!list.length) return;
-      customWords = Array.from(new Set([...customWords, ...list]));
-      localStorage.setItem("custom_words_v2", JSON.stringify(customWords));
-      document.getElementById("customInput").value = ""; toggleImporter();
-      document.getElementById("levelSelect").value = "custom"; changeLevel();
-    }
-
-    function speakWord(rate = 0.95) {
-      if (!("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(currentWord); u.rate = rate; window.speechSynthesis.speak(u);
-    }
-
-    function buildDiff(g, t) {
-      let html = "";
-      for (let i = 0; i < Math.max(g.length, t.length); i++) {
-        html += (g[i] || "_") === (t[i] || "") ? `<span class="char-ok">${g[i] || "_"}</span>` : `<span class="char-bad">${g[i] || "_"}</span>`;
-      }
-      return html;
-    }
-
-    function generateTrick(w) {
-      const d = w.match(/(.)\1/g);
-      return `${d ? `Double letters: <b>${d.join(", ")}</b>. ` : ""}Chunks: <b>${w.match(/.{1,3}/g).join(" · ")}</b>`;
-    }
-
-    function checkSpelling() {
-      if (solved) return nextWord();
-      const guess = input.value.trim().toLowerCase();
-      if (!guess) return;
-      if (guess === currentWord) {
-        streak++; solved = true; missedSet.delete(currentWord);
-        localStorage.setItem("missed_words_v2", JSON.stringify(Array.from(missedSet)));
-        input.disabled = true; updateBadges();
-        feedback.className = "feedback ok";
-        feedback.innerHTML = `<strong>Nailed it!</strong> "${currentWord}" is 100% right.<br><small>💡 ${generateTrick(currentWord)}</small>`;
-        actionBtn.textContent = "Next Word →";
-      } else {
-        streak = 0; missedSet.add(currentWord);
-        localStorage.setItem("missed_words_v2", JSON.stringify(Array.from(missedSet)));
-        updateBadges(); feedback.className = "feedback err";
-        feedback.innerHTML = `<strong>Close! Check the red letters:</strong><div class="diff-box">${buildDiff(guess, currentWord)}</div><div>${generateTrick(currentWord)}</div>`;
-        input.focus();
-      }
-    }
-
-    input.addEventListener("keydown", e => { if (e.key === "Enter") checkSpelling(); });
-    loadFullDictionary();
-  </script>
+$('custom').value=custom.join('\n');
+render();
+loadWords().then(({list,note})=>{words=list;status(note);next()});
+if('serviceWorker' in navigator&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
 </body>
 </html>
